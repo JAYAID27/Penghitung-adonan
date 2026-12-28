@@ -42,7 +42,7 @@ summary{cursor:pointer;font-weight:700}
 <p class="mut">Isi jumlah pada roti yang dipesan saja. Setiap 20 biji bonus 1.</p>
 <div id="daftar"></div>
 <label id="lcust">Nama pemesan (boleh kosong)<input id="cust"></label>
-<label id="lkg">Adonan per gilingan (kg)<input id="kgsemua" type="number" inputmode="decimal" min="0" step="0.1"></label>
+<label id="lkg">Tepung per gilingan (kg), jadi adonan 2 kali lipat<input id="kgsemua" type="number" inputmode="decimal" min="0" step="0.1"></label>
 <button id="kirim"></button>
 </details>
 <p class="mut" id="info" role="status"></p>
@@ -69,7 +69,7 @@ summary{cursor:pointer;font-weight:700}
 
 <details id="setel">
 <summary>Pengaturan</summary>
-<label>Adonan per gilingan untuk roti terpilih (kg)<input id="kg" type="number" inputmode="decimal" min="0" step="0.1"></label>
+<label>Tepung per gilingan untuk roti terpilih (kg)<input id="kg" type="number" inputmode="decimal" min="0" step="0.1"></label>
 <button id="simpan">Simpan kg</button>
 <button id="ubah" class="alt">Ubah pesanan awal</button>
 <button id="reset" class="alt">Mulai hari baru</button>
@@ -86,7 +86,8 @@ try{const s=JSON.parse(localStorage.getItem("roti"));if(s){d.kg=s.kg||0;d.i=s.kg
  for(const r of d.roti){const o=s.roti.find(x=>x.nama.toLowerCase().replace("mix jd","mexican hd")===r.nama.toLowerCase());if(o){r.pesan=o.pesan||0;r.kg=o.kg||0;r.log=o.log||[]}}}}catch(e){}
 const save=()=>{try{localStorage.setItem("roti",JSON.stringify(d))}catch(e){}};
 const cur=()=>d.roti[d.i];
-const kgOf=r=>r.kg||d.kg;
+const tpg=r=>r.kg||d.kg;
+const kgOf=r=>2*tpg(r);
 const per=r=>Math.floor(kgOf(r)*1000/r.g);
 const berat=x=>(+x.toFixed(2)).toLocaleString("id-ID");
 const num=id=>Math.max(0,Number($(id).value)||0);
@@ -101,7 +102,7 @@ function calc(r){
 function pecah(r,biji){
  const isi=per(r);if(!isi)return null;
  const penuh=Math.floor(biji/isi),akhir=(biji-penuh*isi)*r.g/1000;
- return{jml:penuh+(akhir?1:0),teks:[penuh?`${penuh} × ${berat(kgOf(r))} kg`:"",akhir?`1 × ${berat(akhir)} kg`:""].filter(Boolean).join(" + ")}
+ return{jml:penuh+(akhir?1:0),teks:[penuh?`${penuh} × ${berat(tpg(r))} kg tepung`:"",akhir?`1 × ${berat(akhir/2)} kg tepung`:""].filter(Boolean).join(" + ")}
 }
 function rekap(){
  let biji=0,kg=0,sisaKg=0,gil=0,kosong=false,baris="";
@@ -125,7 +126,7 @@ function render(){
   <div>Jadi ${c.baik} dari ${c.total}${c.bonus?" (termasuk bonus "+c.bonus+")":""}. Gagal ${c.rusak}.${c.lebih?" Lebih "+c.lebih+".":""}</div>`;
   if(c.sisa)h+=c.perlu?`<p><b>Adonan kurang ${berat(c.adonan)} kg</b> (tepung ${berat(c.adonan/2)} kg).<br>Giling: ${pecah(r,c.sisa).teks}.</p>`:`<p><b>Adonan kurang ${berat(c.adonan)} kg</b> (tepung ${berat(c.adonan/2)} kg). <span class="mut">Isi kg per gilingan untuk menghitung jumlah gilingan.</span></p>`;
  }
- if(c.isi)h+=`<p class="mut">1 gilingan ${berat(kgOf(r))} kg = ${c.isi} biji ${r.nama} (${r.g} g).</p>`;
+ if(c.isi)h+=`<p class="mut">1 gilingan ${berat(tpg(r))} kg tepung = ${berat(kgOf(r))} kg adonan = ${c.isi} biji ${r.nama} (${r.g} g).</p>`;
  const semua=d.roti.reduce((a,x)=>a+calc(x).adonan,0);
  if(semua)h+=`<p class="mut">Sisa adonan semua jenis roti: ${berat(semua)} kg.</p>`;
  $("status").innerHTML=h;
@@ -139,7 +140,7 @@ function render(){
   b.textContent="Batalkan";b.className="alt";
   b.onclick=()=>{r.log.splice(i,1);save();render()};
   li.append(s,b);return li}).reverse());
- $("kg").value=kgOf(r)||"";
+ $("kg").value=tpg(r)||"";
  $("hasil").value="";$("hasil").placeholder=per(r)?"standar "+per(r):"";$("rusak").value="";$("teks").hidden=true;
 }
 $("pick").onchange=e=>{d.i=+e.target.value;save();render()};
