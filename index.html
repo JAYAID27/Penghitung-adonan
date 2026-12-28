@@ -119,7 +119,7 @@ function rekap(){
 const brs=(a,b)=>`<li><span>${a}</span><b>${b}</b></li>`;
 function render(){
  const r=cur(),c=calc(r);
- $("pick").replaceChildren(...d.roti.map((x,i)=>new Option(x.nama+" "+x.g+" g"+(calc(x).total?" (sisa "+calc(x).sisa+")":""),i,false,i===d.i)));
+ $("pick").replaceChildren(...d.roti.map((x,i)=>new Option(x.nama+(calc(x).total?" (sisa "+calc(x).sisa+")":""),i,false,i===d.i)));
  let h;
  if(!c.total)h="<h2>Belum ada pesanan</h2><p>Roti ini belum dipesan.</p>";
  else{
@@ -162,7 +162,7 @@ function form(){
  $("lcust").hidden=a;$("lkg").hidden=!a;$("kgsemua").value=d.kg||"";$("cust").value="";
  $("daftar").replaceChildren(...d.roti.map(r=>{
   const l=document.createElement("label"),i=document.createElement("input");
-  l.textContent=r.nama+" ("+r.g+" g)";i.type="number";i.min=0;i.inputMode="numeric";i.value=a&&r.pesan?r.pesan:"";
+  l.textContent=r.nama;i.type="number";i.min=0;i.inputMode="numeric";i.value=a&&r.pesan?r.pesan:"";
   l.append(i);return l}));
 }
 $("kirim").onclick=()=>{
