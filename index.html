@@ -39,7 +39,7 @@ summary{cursor:pointer;font-weight:700}
 <h1>Hitung Produksi Roti</h1>
 <details id="kotak">
 <summary id="judul"></summary>
-<p class="mut">Isi jumlah pada roti yang dipesan saja. Setiap 20 biji bonus 1.</p>
+<p class="mut">Isi jumlah pada roti yang dipesan saja.</p>
 <div id="daftar"></div>
 <label id="lcust">Nama pemesan (boleh kosong)<input id="cust"></label>
 <label id="lkg">Tepung per gilingan (kg), jadi adonan 2 kali lipat<input id="kgsemua" type="number" inputmode="decimal" min="0" step="0.1"></label>
@@ -69,7 +69,7 @@ summary{cursor:pointer;font-weight:700}
 
 <details id="setel">
 <summary>Pengaturan</summary>
-<label>Tepung per gilingan untuk roti terpilih (kg)<input id="kg" type="number" inputmode="decimal" min="0" step="0.1"></label>
+<label>Tepung per gilingan, semua roti (kg)<input id="kg" type="number" inputmode="decimal" min="0" step="0.1"></label>
 <button id="simpan">Simpan kg</button>
 <button id="ubah" class="alt">Ubah pesanan awal</button>
 <button id="reset" class="alt">Mulai hari baru</button>
@@ -86,7 +86,9 @@ try{const s=JSON.parse(localStorage.getItem("roti"));if(s){d.kg=s.kg||0;d.i=s.kg
  for(const r of d.roti){const o=s.roti.find(x=>x.nama.toLowerCase().replace("mix jd","mexican hd")===r.nama.toLowerCase());if(o){r.pesan=o.pesan||0;r.kg=o.kg||0;r.log=o.log||[]}}}}catch(e){}
 const save=()=>{try{localStorage.setItem("roti",JSON.stringify(d))}catch(e){}};
 const cur=()=>d.roti[d.i];
-const tpg=r=>r.kg||d.kg;
+const tpg=r=>d.kg;
+const KENONG=["Gembul","Kenong","Sweet pillow","Kepang","Kenong kotak","Kenong jumbo"];
+const jenis=r=>KENONG.includes(r.nama)?"kenong":"manis";
 const kgOf=r=>2*tpg(r);
 const per=r=>Math.floor(kgOf(r)*1000/r.g);
 const berat=x=>(+x.toFixed(2)).toLocaleString("id-ID");
@@ -94,27 +96,30 @@ const num=id=>Math.max(0,Number($(id).value)||0);
 function calc(r){
  let jadi=0,rusak=0,tambah=0,n=0;
  for(const g of r.log){jadi+=g.h||0;rusak+=g.x||0;tambah+=g.a||0;if(g.h)n++}
- const bonus=Math.floor((r.pesan+tambah)/20),total=r.pesan+tambah+bonus,baik=jadi-rusak;
+ const total=r.pesan+tambah,baik=jadi-rusak;
  const sisa=Math.max(0,total-baik),lebih=Math.max(0,baik-total);
  const isi=per(r),perlu=isi?Math.ceil(sisa/isi):0,adonan=sisa*r.g/1000;
- return{baik,rusak,tambah,bonus,total,n,sisa,lebih,perlu,isi,adonan}
+ return{baik,rusak,tambah,total,n,sisa,lebih,perlu,isi,adonan}
 }
-function pecah(r,biji){
- const isi=per(r);if(!isi)return null;
- const penuh=Math.floor(biji/isi),akhir=(biji-penuh*isi)*r.g/1000;
- const jml=penuh+(akhir?1:0),lebih=jml*kgOf(r)-biji*r.g/1000;
- return{jml,lebih,teks:[penuh?`${penuh} × ${berat(tpg(r))} kg`:"",akhir?`1 × ${berat(akhir/2)} kg`:""].filter(Boolean).join(" + ")}
+function takar(a){
+ const b=2*d.kg,f=Math.floor(a/b+1e-6),sisa=Math.max(0,a-f*b),jml=f+(sisa>0.001?1:0);
+ return{jml,lebih:Math.max(0,jml*b-a),teks:[f?`${f} × ${berat(d.kg)} kg`:"",sisa>0.001?`1 × ${berat(sisa/2)} kg`:""].filter(Boolean).join(" + ")||"-"}
+}
+function rencana(){
+ let k=0,m=0;
+ for(const r of d.roti){const a=calc(r).adonan;if(jenis(r)==="kenong")k+=a;else m+=a}
+ if(!d.kg)return{k,m};
+ const K=takar(k),pakai=Math.min(K.lebih,m),M=takar(m-pakai);
+ return{k,m,K,M,pakai,lebih:K.lebih-pakai+M.lebih}
 }
 function rekap(){
- let lebih=0,biji=0,kg=0,sisaKg=0,gil=0,kosong=false,baris="";
+ let biji=0,kg=0,baris="";
  for(const r of d.roti){
   const c=calc(r);if(!c.total)continue;
-  const butuh=c.total+c.rusak,a=butuh*r.g/1000,q=pecah(r,butuh);
-  biji+=c.total;kg+=a;sisaKg+=c.adonan;
-  if(q){gil+=q.jml;lebih+=q.lebih}else kosong=true;
-  baris+=`<li><span><b>${r.nama}</b> ${c.total} biji<br><span class="mut">${q?"Tepung "+q.teks+"<br>Lebih jika penuh "+berat(q.lebih)+" kg":"isi kg dulu"}</span></span><b>${q?q.jml+" giling":"-"}</b></li>`;
+  const a=(c.total+c.rusak)*r.g/1000;biji+=c.total;kg+=a;
+  baris+=`<li><span><b>${r.nama}</b> ${c.total} biji <span class="mut">(${jenis(r)})</span></span><b>${berat(a)} kg</b></li>`;
  }
- return{lebih,biji,kg,sisaKg,gil,kosong,baris}
+ return{biji,kg,baris}
 }
 const brs=(a,b)=>`<li><span>${a}</span><b>${b}</b></li>`;
 function render(){
@@ -125,15 +130,21 @@ function render(){
  else{
   h=`<div>${c.sisa?"Sisa yang harus dibuat":"Pesanan terpenuhi"}</div><div class="big">${c.sisa}</div>
   <div class="bar"><i style="width:${Math.min(100,Math.max(0,c.baik/c.total*100))}%"></i></div>
-  <div>Jadi ${c.baik} dari ${c.total}${c.bonus?" (termasuk bonus "+c.bonus+")":""}. Gagal ${c.rusak}.${c.lebih?" Lebih "+c.lebih+".":""}</div>`;
-  if(c.sisa){const q=pecah(r,c.sisa);
-   h+="<ol>"+(q?brs("Giling lagi",q.jml+" gilingan")+brs("Tepung",q.teks):brs("Giling lagi","isi kg dulu"))+brs("Adonan kurang",berat(c.adonan)+" kg")+(q?brs("Lebih jika giling penuh",berat(q.lebih)+" kg (±"+Math.floor(q.lebih*1000/r.g+1e-6)+" biji)"):"")+"</ol>"}
+  <div>Jadi ${c.baik} dari ${c.total}. Gagal ${c.rusak}.${c.lebih?" Lebih "+c.lebih+".":""}</div>`;
+  if(c.sisa)h+="<ol>"+brs("Jenis adonan",jenis(r))+brs("Adonan kurang",berat(c.adonan)+" kg")+brs("Tepung",berat(c.adonan/2)+" kg")+"</ol>";
   if(c.isi)h+=`<p class="mut">1 gilingan: ${berat(tpg(r))} kg tepung = ${c.isi} biji</p>`;
  }
  $("status").innerHTML=h;
- const t=rekap();
- $("rekap").innerHTML=t.biji?`<ol>${t.baris}</ol>
- <h2 style="margin-top:1rem">Total</h2><ol>${brs("Roti",t.biji+" biji")+brs("Gilingan",t.gil+(t.kosong?" (kg belum lengkap)":""))+brs("Tepung",berat(t.kg/2)+" kg")+brs("Adonan",berat(t.kg)+" kg")+brs("Adonan kurang",berat(t.sisaKg)+" kg")+brs("Lebih jika giling penuh",berat(t.lebih)+" kg")}</ol>`:'<p class="mut">Belum ada pesanan.</p>';
+ const t=rekap(),p=rencana();
+ let u="";
+ if(t.biji){
+  u=`<ol>${t.baris}</ol>`;
+  if(!p.K)u+='<p class="mut">Isi tepung per gilingan di Pengaturan.</p>';
+  else u+=`<h2 style="margin-top:1rem">Adonan kenong</h2><ol>${brs("Kurang",berat(p.k)+" kg")+brs("Gilingan",p.K.jml)+brs("Tepung",p.K.teks)+brs("Lebih jika penuh",berat(p.K.lebih)+" kg")}</ol>
+  <h2 style="margin-top:1rem">Adonan manis</h2><ol>${brs("Kurang",berat(p.m)+" kg")+brs("Pakai lebih adonan kenong",berat(p.pakai)+" kg")+brs("Gilingan",p.M.jml)+brs("Tepung",p.M.teks)+brs("Lebih jika penuh",berat(p.M.lebih)+" kg")}</ol>`;
+  u+=`<h2 style="margin-top:1rem">Total</h2><ol>${brs("Roti",t.biji+" biji")+brs("Adonan pesanan",berat(t.kg)+" kg")+brs("Tepung pesanan",berat(t.kg/2)+" kg")+(p.K?brs("Gilingan lagi",p.K.jml+p.M.jml)+brs("Lebih akhir jika penuh",berat(p.lebih)+" kg"):"")}</ol>`;
+ }
+ $("rekap").innerHTML=u||'<p class="mut">Belum ada pesanan.</p>';
  let no=0;
  $("log").replaceChildren(...r.log.map((g,i)=>{
   const li=document.createElement("li"),s=document.createElement("span"),b=document.createElement("button");
@@ -175,7 +186,7 @@ $("kirim").onclick=()=>{
  $("info").textContent=a?"Pesanan awal tersimpan.":"Tambahan pesanan tercatat."};
 $("ubah").onclick=()=>{edit=true;form();$("setel").open=false;$("kotak").scrollIntoView()};
 $("simpan").onclick=()=>{
- cur().kg=num("kg");save();render();$("setel").open=false};
+ d.kg=num("kg");save();render();$("setel").open=false};
 function twice(id,fn){const b=$(id),t=b.textContent;let w;
  b.onclick=()=>{if(w){clearTimeout(w);w=0;b.textContent=t;fn();save();render()}
  else{b.textContent="Ketuk sekali lagi untuk yakin";w=setTimeout(()=>{w=0;b.textContent=t},3000)}}}
@@ -185,10 +196,11 @@ $("salin").onclick=async()=>{
  const isi=d.roti.filter(r=>r.pesan||r.log.length).map(r=>{const c=calc(r),p=c.total?Math.max(0,Math.min(100,Math.floor(c.baik/c.total*100))):0,k=Math.floor(p/10);
   const extra=r.log.filter(g=>g.a).map(g=>`   ➕ ${g.a} ${g.c||"tambahan"} (${g.j})`);
   return[`🥖 *${r.nama.toUpperCase()}* (${r.g} g)`,"🟩".repeat(k)+"⬜".repeat(10-k)+` ${p}%`,
-  `📝 Pesanan: *${c.total}*`+(c.tambah||c.bonus?` (awal ${r.pesan}${c.tambah?" + tambahan "+c.tambah:""}${c.bonus?" + bonus "+c.bonus:""})`:""),...extra,
+  `📝 Pesanan: *${c.total}*`+(c.tambah?` (awal ${r.pesan} + tambahan ${c.tambah})`:""),...extra,
   `✅ Jadi: *${c.baik}* (${c.n} gilingan)`,`❌ Gagal: ${c.rusak}`,
-  c.sisa?`⏳ Sisa: *${c.sisa}*`+(c.perlu?` (${c.perlu} gilingan lagi)`:"")+`\n⚖️ Adonan: ${berat(c.adonan)} kg`:c.total?"🎉 *Pesanan terpenuhi!*"+(c.lebih?` Lebih ${c.lebih}`:""):"Belum ada pesanan"].join("\n")});
- const t=`🍞 *LAPORAN PRODUKSI ROTI* 🍞\n📅 ${new Date().toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}\n🕒 Pukul ${jam()}\n${garis}\n\n${isi.join("\n\n")}\n\n${garis}\n📦 Total pesanan: *${rekap().biji}* biji\n⚖️ Total adonan: *${berat(rekap().kg)} kg*\n🌾 Total tepung: *${berat(rekap().kg/2)} kg*\n💪 Semangat tim dapur!`;
+  c.sisa?`⏳ Sisa: *${c.sisa}*`+`\n⚖️ Adonan: ${berat(c.adonan)} kg`:c.total?"🎉 *Pesanan terpenuhi!*"+(c.lebih?` Lebih ${c.lebih}`:""):"Belum ada pesanan"].join("\n")});
+ const q=rencana(),rk=q.K?`\n\n🔵 Kenong: ${q.K.jml} gilingan (tepung ${q.K.teks})\n🟠 Manis: ${q.M.jml} gilingan (tepung ${q.M.teks})`+(q.pakai?`\n♻️ Lebih kenong untuk manis: ${berat(q.pakai)} kg`:""):"";
+ const t=`🍞 *LAPORAN PRODUKSI ROTI* 🍞\n📅 ${new Date().toLocaleDateString("id-ID",{weekday:"long",day:"numeric",month:"long",year:"numeric"})}\n🕒 Pukul ${jam()}\n${garis}\n\n${isi.join("\n\n")}\n\n${garis}\n📦 Total pesanan: *${rekap().biji}* biji\n⚖️ Total adonan: *${berat(rekap().kg)} kg*\n🌾 Total tepung: *${berat(rekap().kg/2)} kg*${rk}\n💪 Semangat tim dapur!`;
  if(!isi.length){$("msg").textContent="Belum ada pesanan untuk dilaporkan.";return}
  $("teks").value=t;$("teks").hidden=false;
  try{await navigator.clipboard.writeText(t);$("salin").textContent="Laporan disalin";setTimeout(()=>$("salin").textContent="Salin laporan untuk WhatsApp",2000)}
